@@ -1,0 +1,33 @@
+name: Build Android APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the zip if that is what was uploaded
+        run: if [ -f graphite3d.zip ]; then unzip -oq graphite3d.zip; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build
+        run: |
+          if [ -d graphite3d/android ]; then cd graphite3d; fi
+          gradle -p android assembleDebug --no-daemon
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Graphite3D.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Graphite3D-apk
+          path: Graphite3D.apk
+      - name: Publish as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-$GITHUB_RUN_NUMBER" Graphite3D.apk --title "Graphite 3D APK (build $GITHUB_RUN_NUMBER)" --notes "Download Graphite3D.apk on your Android phone and open it."
